@@ -255,20 +255,26 @@ func (w *World) SpawnForQuestOf(name string, p *Player, hostile bool, i, n int) 
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	x, y, z, world, facing := p.X, p.Y, p.Z, p.World, float64(p.Facing)
-	t := w.npcByNameForLocked(name, world)
+	t := w.npcByNameForLocked(name, p.World)
 	if t == nil {
 		return 0, "", false
 	}
-	edge := questSpawnEdge(t)
+	sx, sz := questSpawnXZ(p, questSpawnEdge(t), i, n)
+	return w.spawnQuestCopyLocked(t, p, hostile, sx, p.Y, sz)
+}
+
+func questSpawnXZ(p *Player, edge float32, i, n int) (float32, float32) {
+	facing := float64(p.Facing)
 	ahead := QuestSpawnAhead + edge - humanRadius // a man's body as ever, a bigger one farther
 	if n > 1 {
 		ahead, facing = questSpawnArc(edge, i, n, facing)
 	}
 	// the facing CLIENT reads: the direction (sin h, cos h) (npcmove.go)
-	sx := x + ahead*float32(math.Sin(facing))
-	sz := z + ahead*float32(math.Cos(facing))
-	c := w.spawnCopyLocked(t, sx, y, sz, headingTo(x-sx, z-sz), world)
+	return p.X + ahead*float32(math.Sin(facing)), p.Z + ahead*float32(math.Cos(facing))
+}
+
+func (w *World) spawnQuestCopyLocked(t *NPC, p *Player, hostile bool, x, y, z float32) (EntityID, string, bool) {
+	c := w.spawnCopyLocked(t, x, y, z, headingTo(p.X-x, p.Z-z), p.World)
 	c.QuestSpawn = true
 	if hostile {
 		c.NPCType &^= 0x80

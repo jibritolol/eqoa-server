@@ -613,6 +613,15 @@ func (q *QuestEngine) spawnSomeLocked(p *entity.Player, c *questChar, qu *databa
 			id, name, ok = q.gw.SpawnForQuestAt(strings.TrimSpace(e.NPC), p, entity.QuestSpawnPlace{World: uint8(e.World),
 				X: e.X, Y: e.Y, Z: e.Z, Hostile: e.Hostile, Untouchable: e.Untouchable,
 				UnweakenedHPPercent: e.UnweakenedHPPercent}, slot.at+i, slot.of)
+		} else if e.X == 0 && e.Z == 0 && e.Hostile && !e.Untouchable && trialFloorStep(qu.ID, step) {
+			// Include surviving copies when a kept wave is being replenished.
+			var others []entity.EntityID
+			for _, s := range q.spawns[c.serverID] {
+				if s.quest == qu.ID && s.step == step && s.id != 0 {
+					others = append(others, s.id)
+				}
+			}
+			id, name, ok = q.gw.SpawnTrialOnFloor(strings.TrimSpace(e.NPC), p, slot.at+i, slot.of, others)
 		} else {
 			id, name, ok = q.gw.SpawnForQuestOf(strings.TrimSpace(e.NPC), p, e.Hostile && !e.Untouchable, slot.at+i, slot.of)
 			if ok && e.Untouchable {
@@ -637,6 +646,21 @@ func (q *QuestEngine) spawnSomeLocked(p *entity.Player, c *questChar, qu *databa
 		}
 		log.Printf("Quests: %q step %d spawned %q (%d) for %s", qu.Name, step, name, id, p.Name)
 	}
+}
+
+// trialFloorStep restricts the floor search to the audited land encounters.
+// A spawn on completion belongs to the next step. Fixed places, water
+// encounters and other player-relative spawns retain their own placement.
+func trialFloorStep(quest, step int) bool {
+	switch quest {
+	case 101195: // Goran's first trial
+		return step == 3
+	case 101312, 101353, 101360, 101374: // Endurance, Mirin, Trissen, Julian
+		return step == 2
+	case 101354: // Paws in the Snow, both sites
+		return step == 2 || step == 3 || step == 6 || step == 7
+	}
+	return false
 }
 
 // hideLocked is a hide event of the quest's step: the NPCs of its name near the

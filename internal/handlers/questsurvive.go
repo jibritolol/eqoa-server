@@ -74,8 +74,8 @@ func (q *QuestEngine) checkSurvive() {
 				}
 				SendClientMessage(sess, fmt.Sprintf("%s: the time is up.", qu.Name))
 			}
-			world, x, _, z, alive := q.gw.PlayerPlace(p)
-			if !alive || q.keptAliveLocked(id, qu, st) {
+			world, x, y, z, alive := q.gw.PlayerPlace(p)
+			if !alive || !withinHeight(st, y) || q.keptAliveLocked(id, qu, st) {
 				continue
 			}
 			if st.X != 0 || st.Z != 0 {
@@ -112,11 +112,11 @@ func keptEvents(st *database.QuestStep) []database.QuestEvent {
 // keepSpawnsLocked makes again the kept spawns of the step whose copies are
 // gone (neither alive nor a corpse lying).
 func (q *QuestEngine) keepSpawnsLocked(p *entity.Player, c *questChar, qu *database.Quest, st *database.QuestStep) {
-	world, x, _, z, ok := q.gw.PlayerPlace(p)
+	world, x, y, z, ok := q.gw.PlayerPlace(p)
 	if !ok {
 		return // dead: they come again when the player stands
 	}
-	if !nearSurvivePlace(st, world, x, z) {
+	if !nearSurvivePlace(st, world, x, z) || !withinHeight(st, y) {
 		return // away from the trial: they come again when the player is back there
 	}
 	kept := keptEvents(st)
